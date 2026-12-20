@@ -1,30 +1,30 @@
 """Spreadsheet parsing, column mapping, and validation modules."""
 
-from backend.app.importer.mapper import (
+from app.importer.mapper import (
     ODOO_PRODUCT_FIELDS,
     MappingResult,
     MappingValidationError,
     suggest_column_mappings,
     validate_confirmed_mapping,
 )
-from backend.app.importer.odoo_validator import (
+from app.importer.odoo_validator import (
     DryRunItem,
     DryRunSummary,
     run_dry_run,
     validate_with_odoo,
 )
-from backend.app.importer.parser import (
+from app.importer.parser import (
     ParsedSpreadsheet,
     SpreadsheetParseError,
     parse_spreadsheet,
 )
-from backend.app.importer.runner import (
+from app.importer.runner import (
     ImportExecutionResult,
     ImportRowFailure,
     execute_import,
     sanitize_csv_cell,
 )
-from backend.app.importer.validator import (
+from app.importer.validator import (
     ValidationIssue,
     ValidationResult,
     validate_rows,

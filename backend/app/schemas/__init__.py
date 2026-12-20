@@ -1,6 +1,6 @@
 """Pydantic schema exports."""
 
-from backend.app.schemas.common import (
+from app.schemas.common import (
     CompaniesResponse,
     CompanyItem,
     HealthResponse,
@@ -10,7 +10,7 @@ from backend.app.schemas.common import (
     OdooUomItem,
     OdooUomsResponse,
 )
-from backend.app.schemas.imports import (
+from app.schemas.imports import (
     CategoryMappingConfirmItem,
     CategoryMappingEntry,
     CategoryMappingPreviewResponse,

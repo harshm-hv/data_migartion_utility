@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from backend.app.config import get_settings
+from app.config import get_settings
 
 
 def resolve_sqlite_path(database_url: str) -> Path:

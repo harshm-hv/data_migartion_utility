@@ -9,16 +9,16 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from backend.app.config import Settings
-from backend.app.database import get_db_connection, init_db
-from backend.app.main import create_app
-from backend.app.odoo.client import (
+from app.config import Settings
+from app.database import get_db_connection, init_db
+from app.main import create_app
+from app.odoo.client import (
     OdooAPIError,
     OdooClient,
     OdooConfigurationError,
     OdooConnectionError,
 )
-from backend.app.routes.health import get_odoo_client
+from app.routes.health import get_odoo_client
 
 
 def _make_settings(tmp_path: Path, **overrides: object) -> Settings:

@@ -6,12 +6,15 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+ROOT_ENV_FILE = PROJECT_ROOT / ".env"
+
 
 class Settings(BaseSettings):
     """Runtime settings for the FastAPI backend and Odoo 19 integration."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(ROOT_ENV_FILE, ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -45,7 +48,16 @@ class Settings(BaseSettings):
         return len(self.missing_odoo_config) == 0
 
 
-@lru_cache
-def get_settings() -> Settings:
-    """Return a cached Settings instance."""
+@lru_cache(maxsize=4)
+def _load_settings(_env_mtime_ns: int) -> Settings:
+    """Load Settings keyed by root .env modification timestamp."""
     return Settings()
+
+
+def get_settings() -> Settings:
+    """Return Settings, automatically reloading if root .env changes."""
+    try:
+        mtime_ns = ROOT_ENV_FILE.stat().st_mtime_ns
+    except OSError:
+        mtime_ns = 0
+    return _load_settings(mtime_ns)

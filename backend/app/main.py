@@ -7,10 +7,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.config import Settings, get_settings
-from backend.app.database import init_db
-from backend.app.routes.health import router as health_router
-from backend.app.routes.imports import router as imports_router
+from app.config import Settings, get_settings
+from app.database import init_db
+from app.routes.health import router as health_router
+from app.routes.imports import router as imports_router
 
 logging.basicConfig(
     level=logging.INFO,

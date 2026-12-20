@@ -6,8 +6,8 @@ import re
 from collections import Counter
 from typing import Any
 
-from backend.app.importer.parser import ParsedRow
-from backend.app.schemas.imports import CategoryMappingConfirmItem, CategoryMappingEntry
+from app.importer.parser import ParsedRow
+from app.schemas.imports import CategoryMappingConfirmItem, CategoryMappingEntry
 
 
 class CategoryMappingValidationError(ValueError):

@@ -6,13 +6,13 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from backend.app.importer.category_mapper import (
+from app.importer.category_mapper import (
     match_odoo_category,
     normalize_category_path,
 )
-from backend.app.importer.parser import ParsedRow
-from backend.app.importer.validator import ValidationIssue, ValidationResult, validate_rows
-from backend.app.odoo.client import OdooClient
+from app.importer.parser import ParsedRow
+from app.importer.validator import ValidationIssue, ValidationResult, validate_rows
+from app.odoo.client import OdooClient
 
 UOM_VALUE_ALIASES: dict[str, str] = {
     "pcs": "Units",

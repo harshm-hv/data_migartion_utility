@@ -8,16 +8,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from backend.app.importer.odoo_validator import (
+from app.importer.odoo_validator import (
     _ReferenceLookup,
     _build_field_to_col,
     _extract_company_id,
     _extract_skus,
     _prepare_row_values,
 )
-from backend.app.importer.parser import ParsedRow
-from backend.app.importer.validator import validate_rows
-from backend.app.odoo.client import OdooAPIError, OdooClient, OdooConnectionError
+from app.importer.parser import ParsedRow
+from app.importer.validator import validate_rows
+from app.odoo.client import OdooAPIError, OdooClient, OdooConnectionError
 
 logger = logging.getLogger(__name__)
 

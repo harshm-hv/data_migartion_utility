@@ -13,39 +13,39 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
 
-from backend.app.config import Settings, get_settings
-from backend.app.database import get_db_connection
-from backend.app.importer.category_mapper import (
+from app.config import Settings, get_settings
+from app.database import get_db_connection
+from app.importer.category_mapper import (
     CategoryMappingValidationError,
     build_category_suggestions,
     detect_excel_category_counts,
     normalize_odoo_categories,
     validate_category_mappings,
 )
-from backend.app.importer.mapper import (
+from app.importer.mapper import (
     MappingValidationError,
     suggest_column_mappings,
     validate_confirmed_mapping,
 )
-from backend.app.importer.odoo_validator import run_dry_run, validate_with_odoo
-from backend.app.importer.parser import SUPPORTED_EXTENSIONS, SpreadsheetParseError, parse_spreadsheet
-from backend.app.importer.runner import execute_import, sanitize_csv_cell
-from backend.app.importer.uom_mapper import (
+from app.importer.odoo_validator import run_dry_run, validate_with_odoo
+from app.importer.parser import SUPPORTED_EXTENSIONS, SpreadsheetParseError, parse_spreadsheet
+from app.importer.runner import execute_import, sanitize_csv_cell
+from app.importer.uom_mapper import (
     UomMappingValidationError,
     build_uom_suggestions,
     detect_excel_uom_counts,
     normalize_odoo_uoms,
     validate_and_prepare_uom_mappings,
 )
-from backend.app.importer.validator import validate_rows
-from backend.app.odoo.client import (
+from app.importer.validator import validate_rows
+from app.odoo.client import (
     OdooAPIError,
     OdooClient,
     OdooConfigurationError,
     OdooConnectionError,
 )
-from backend.app.routes.health import get_odoo_client
-from backend.app.schemas.imports import (
+from app.routes.health import get_odoo_client
+from app.schemas.imports import (
     CategoryMappingConfirmItem,
     CategoryMappingEntry,
     CategoryMappingPreviewResponse,

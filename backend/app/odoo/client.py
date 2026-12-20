@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from backend.app.config import Settings
+from app.config import Settings
 
 logger = logging.getLogger(__name__)
 

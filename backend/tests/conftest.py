@@ -1,0 +1,8 @@
+"""Ensure `backend/` is on sys.path when pytest is invoked from the repo root."""
+
+import sys
+from pathlib import Path
+
+BACKEND_DIR = str(Path(__file__).resolve().parents[1])
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)

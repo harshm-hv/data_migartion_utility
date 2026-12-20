@@ -6,9 +6,9 @@ import math
 from collections import Counter
 from typing import Any
 
-from backend.app.importer.parser import ParsedRow
-from backend.app.odoo.client import OdooClient
-from backend.app.schemas.imports import UomMappingConfirmItem, UomMappingEntry
+from app.importer.parser import ParsedRow
+from app.odoo.client import OdooClient
+from app.schemas.imports import UomMappingConfirmItem, UomMappingEntry
 
 # Safe non-packaging synonyms only; never assume universal ratios for Pack/Box/etc.
 SAFE_UOM_SYNONYMS: dict[str, str] = {

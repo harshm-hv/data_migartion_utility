@@ -2,16 +2,16 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from backend.app.config import Settings, get_settings
-from backend.app.importer.category_mapper import normalize_odoo_categories
-from backend.app.importer.uom_mapper import normalize_odoo_uoms
-from backend.app.odoo.client import (
+from app.config import Settings, get_settings
+from app.importer.category_mapper import normalize_odoo_categories
+from app.importer.uom_mapper import normalize_odoo_uoms
+from app.odoo.client import (
     OdooAPIError,
     OdooClient,
     OdooConfigurationError,
     OdooConnectionError,
 )
-from backend.app.schemas.common import (
+from app.schemas.common import (
     CompaniesResponse,
     CompanyItem,
     HealthResponse,

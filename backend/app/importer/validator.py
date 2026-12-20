@@ -7,7 +7,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from backend.app.importer.parser import ParsedRow
+from app.importer.parser import ParsedRow
 
 
 @dataclass

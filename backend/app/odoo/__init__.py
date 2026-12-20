@@ -1,6 +1,6 @@
 """Odoo 19 API integration package."""
 
-from backend.app.odoo.client import (
+from app.odoo.client import (
     OdooAPIError,
     OdooClient,
     OdooConfigurationError,

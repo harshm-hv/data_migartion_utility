@@ -4,11 +4,11 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from backend.app.config import Settings
-from backend.app.importer.mapper import suggest_column_mappings
-from backend.app.importer.parser import ParsedRow
-from backend.app.importer.validator import validate_rows
-from backend.app.main import create_app
+from app.config import Settings
+from app.importer.mapper import suggest_column_mappings
+from app.importer.parser import ParsedRow
+from app.importer.validator import validate_rows
+from app.main import create_app
 
 SAMPLE_DIR = Path(__file__).resolve().parents[2] / "sample_data"
 
