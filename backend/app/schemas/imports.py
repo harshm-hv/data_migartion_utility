@@ -4,6 +4,18 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+ImportDataType = Literal["products", "contacts"]
+ContactRole = Literal["contact", "customer", "vendor", "both"]
+
+
+class PartnerRankFieldStatus(BaseModel):
+    """Availability and writability metadata for a partner rank field."""
+
+    exists: bool
+    readonly: bool
+    writable: bool
+    type: str | None = None
+
 
 class MappingSuggestionResponse(BaseModel):
     """Suggested column mappings awaiting explicit administrator confirmation."""
@@ -65,7 +77,7 @@ class DryRunRowItem(BaseModel):
     """Row-level classification produced by dry run."""
 
     row_number: int
-    action: Literal["CREATE", "UPDATE", "SKIP", "WARNING"]
+    action: Literal["CREATE", "UPDATE", "SKIP", "WARNING", "ERROR"]
     product_name: str | None = None
     sku: str | None = None
     matched_odoo_id: int | None = None
@@ -260,7 +272,8 @@ class ImportUploadResponse(BaseModel):
 
     id: str
     company_id: int
-    data_type: str
+    data_type: ImportDataType | str
+    contact_role: ContactRole | None = None
     filename: str
     file_type: str
     status: str

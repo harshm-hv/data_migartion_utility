@@ -209,56 +209,6 @@ class OdooClient:
             company_id=company_id,
         )
 
-    def create_product(
-        self,
-        vals: dict[str, Any],
-        company_id: int,
-    ) -> int:
-        """Create a single `product.template` record in Odoo 19 and return its ID."""
-        result = self.call(
-            "product.template",
-            "create",
-            company_id=company_id,
-            vals_list=[vals],
-        )
-        if not isinstance(result, list) or not result:
-            raise OdooAPIError(f"Unexpected create response from Odoo: {result!r}")
-        return int(result[0])
-
-    def write_product(
-        self,
-        product_id: int,
-        vals: dict[str, Any],
-        company_id: int,
-    ) -> bool:
-        """Update an existing `product.template` record in Odoo 19."""
-        result = self.call(
-            "product.template",
-            "write",
-            ids=[product_id],
-            company_id=company_id,
-            vals=vals,
-        )
-        return bool(result)
-
-    def create_uom(
-        self,
-        name: str,
-        relative_uom_id: int | None = None,
-        relative_factor: float = 1.0,
-    ) -> int:
-        """Create an Odoo 19 `uom.uom` record using `relative_uom_id` and `relative_factor`."""
-        vals: dict[str, Any] = {
-            "name": name,
-            "relative_factor": relative_factor,
-        }
-        if relative_uom_id is not None:
-            vals["relative_uom_id"] = relative_uom_id
-        result = self.call("uom.uom", "create", vals_list=[vals])
-        if not isinstance(result, list) or not result:
-            raise OdooAPIError(f"Unexpected create response from Odoo for uom.uom: {result!r}")
-        return int(result[0])
-
     def get_uoms(self) -> list[dict[str, Any]]:
         """Retrieve active units of measure (`uom.uom`)."""
         return self.search_read(
@@ -344,3 +294,135 @@ class OdooClient:
         if not isinstance(result, list) or not result:
             raise OdooAPIError(f"Unexpected create response from Odoo for uom.uom: {result!r}")
         return int(result[0])
+
+    def get_model_fields(
+        self,
+        model: str,
+        allfields: list[str] | None = None,
+        attributes: list[str] | None = None,
+    ) -> dict[str, dict[str, Any]]:
+        """Inspect model field metadata via Odoo `fields_get`."""
+        kwargs: dict[str, Any] = {
+            "attributes": attributes or ["string", "type", "required", "readonly"],
+        }
+        if allfields is not None:
+            kwargs["allfields"] = allfields
+        result = self.call(model, "fields_get", **kwargs)
+        if not isinstance(result, dict):
+            raise OdooAPIError(
+                f"Unexpected fields_get response type for {model}: {type(result).__name__}"
+            )
+        return result
+
+    def get_partner_rank_field_status(self) -> dict[str, dict[str, Any]]:
+        """Verify existence and writability of `customer_rank` and `supplier_rank` on `res.partner`."""
+        fields_meta = self.get_model_fields(
+            "res.partner",
+            allfields=["customer_rank", "supplier_rank"],
+            attributes=["string", "type", "required", "readonly"],
+        )
+        status_map: dict[str, dict[str, Any]] = {}
+        for field_name in ("customer_rank", "supplier_rank"):
+            meta = fields_meta.get(field_name)
+            if meta is None:
+                status_map[field_name] = {
+                    "exists": False,
+                    "readonly": True,
+                    "writable": False,
+                    "type": None,
+                }
+            else:
+                readonly = bool(meta.get("readonly", False))
+                status_map[field_name] = {
+                    "exists": True,
+                    "readonly": readonly,
+                    "writable": not readonly,
+                    "type": meta.get("type"),
+                }
+        return status_map
+
+    def get_countries(self) -> list[dict[str, Any]]:
+        """Retrieve countries (`res.country`)."""
+        return self.search_read("res.country", [], ["id", "name", "code"])
+
+    def get_states(self, country_id: int | None = None) -> list[dict[str, Any]]:
+        """Retrieve country states (`res.country.state`), optionally filtered by country."""
+        domain = [["country_id", "=", country_id]] if country_id is not None else []
+        return self.search_read(
+            "res.country.state",
+            domain,
+            ["id", "name", "code", "country_id"],
+        )
+
+    def get_partner_categories(self) -> list[dict[str, Any]]:
+        """Retrieve partner tags/categories (`res.partner.category`)."""
+        return self.search_read(
+            "res.partner.category",
+            [],
+            ["id", "name", "parent_id", "active"],
+        )
+
+    def search_partners(
+        self,
+        domain: list[Any],
+        fields: list[str] | None = None,
+        *,
+        limit: int | None = None,
+        company_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Search existing `res.partner` records with optional company scope."""
+        default_fields = [
+            "id",
+            "name",
+            "is_company",
+            "email",
+            "phone",
+            "vat",
+            "ref",
+            "street",
+            "city",
+            "state_id",
+            "country_id",
+            "parent_id",
+            "category_id",
+            "company_id",
+        ]
+        return self.search_read(
+            "res.partner",
+            domain,
+            fields or default_fields,
+            limit=limit,
+            company_id=company_id,
+        )
+
+    def create_partner(
+        self,
+        vals: dict[str, Any],
+        company_id: int,
+    ) -> int:
+        """Create a single `res.partner` record in Odoo 19 and return its ID."""
+        result = self.call(
+            "res.partner",
+            "create",
+            company_id=company_id,
+            vals_list=[vals],
+        )
+        if not isinstance(result, list) or not result:
+            raise OdooAPIError(f"Unexpected create response from Odoo for res.partner: {result!r}")
+        return int(result[0])
+
+    def write_partner(
+        self,
+        partner_id: int,
+        vals: dict[str, Any],
+        company_id: int,
+    ) -> bool:
+        """Update an existing `res.partner` record in Odoo 19."""
+        result = self.call(
+            "res.partner",
+            "write",
+            ids=[partner_id],
+            company_id=company_id,
+            vals=vals,
+        )
+        return bool(result)

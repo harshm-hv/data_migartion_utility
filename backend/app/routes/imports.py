@@ -29,6 +29,15 @@ from app.importer.mapper import (
 )
 from app.importer.odoo_validator import run_dry_run, validate_with_odoo
 from app.importer.parser import SUPPORTED_EXTENSIONS, SpreadsheetParseError, parse_spreadsheet
+from app.importer.partners import (
+    PartnerMappingValidationError,
+    execute_partner_import,
+    run_partner_dry_run,
+    suggest_partner_column_mappings,
+    validate_confirmed_partner_mapping,
+    validate_partner_rows,
+    validate_partners_with_odoo,
+)
 from app.importer.runner import execute_import, sanitize_csv_cell
 from app.importer.uom_mapper import (
     UomMappingValidationError,
@@ -53,6 +62,7 @@ from app.schemas.imports import (
     ConfirmCategoryMappingsResponse,
     ConfirmUomMappingsRequest,
     ConfirmUomMappingsResponse,
+    ContactRole,
     DryRunResponse,
     DryRunRowItem,
     ImportHistoryItem,
@@ -91,14 +101,16 @@ async def upload_import_file(
     file: UploadFile = File(...),
     company_id: int = Form(..., gt=0),
     data_type: str = Form("products"),
+    contact_role: ContactRole | None = Form(None),
     sheet_name: str | None = Form(None),
     settings: Settings = Depends(get_settings),
 ) -> ImportUploadResponse:
     """Upload an Excel (.xlsx) or CSV (.csv) file, parse it, and suggest mappings."""
-    if data_type.strip().lower() != "products":
+    normalized_type = data_type.strip().lower()
+    if normalized_type not in ("products", "contacts"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only 'products' data_type is supported in the MVP.",
+            detail="Unsupported data_type. Allowed values: 'products', 'contacts'.",
         )
 
     original_name = file.filename or ""
@@ -136,8 +148,12 @@ async def upload_import_file(
             detail=str(exc),
         ) from exc
 
-    mapping_result = suggest_column_mappings(parsed.headers)
-    validation_result = validate_rows(parsed.rows, mapping_result.suggested_mapping)
+    if normalized_type == "contacts":
+        mapping_result = suggest_partner_column_mappings(parsed.headers)
+        validation_result = validate_partner_rows(parsed.rows, mapping_result.suggested_mapping)
+    else:
+        mapping_result = suggest_column_mappings(parsed.headers)
+        validation_result = validate_rows(parsed.rows, mapping_result.suggested_mapping)
 
     mapping_payload = MappingSuggestionResponse(
         suggested_mapping=mapping_result.suggested_mapping,
@@ -174,6 +190,7 @@ async def upload_import_file(
         "headers": parsed.headers,
         "row_count": parsed.row_count,
         "sample_rows": parsed.sample_rows,
+        "contact_role": contact_role if normalized_type == "contacts" else None,
     }
     now = datetime.now(timezone.utc).isoformat()
     job_status = "uploaded"
@@ -190,7 +207,7 @@ async def upload_import_file(
             (
                 job_id,
                 company_id,
-                "products",
+                normalized_type,
                 Path(original_name).name,
                 str(saved_path),
                 job_status,
@@ -226,7 +243,8 @@ async def upload_import_file(
     return ImportUploadResponse(
         id=job_id,
         company_id=company_id,
-        data_type="products",
+        data_type=normalized_type,
+        contact_role=contact_role if normalized_type == "contacts" else None,
         filename=Path(original_name).name,
         file_type=parsed.file_type,
         status=job_status,
@@ -287,6 +305,7 @@ def get_import_job(
         id=job_row["id"],
         company_id=job_row["company_id"],
         data_type=job_row["data_type"],
+        contact_role=metadata.get("contact_role"),
         filename=job_row["filename"],
         file_type=metadata.get("file_type", ""),
         status=job_row["status"],
@@ -325,7 +344,7 @@ def confirm_mapping(
     """Validate and persist administrator-confirmed column mappings."""
     with get_db_connection(settings.DATABASE_URL) as conn:
         job_row = conn.execute(
-            "SELECT id, metadata_json FROM import_jobs WHERE id = ?;",
+            "SELECT id, data_type, metadata_json FROM import_jobs WHERE id = ?;",
             (job_id,),
         ).fetchone()
         if job_row is None:
@@ -338,8 +357,11 @@ def confirm_mapping(
         headers: list[str] = metadata.get("headers", [])
 
         try:
-            confirmed = validate_confirmed_mapping(headers, body.mapping)
-        except MappingValidationError as exc:
+            if job_row["data_type"] == "contacts":
+                confirmed = validate_confirmed_partner_mapping(headers, body.mapping)
+            else:
+                confirmed = validate_confirmed_mapping(headers, body.mapping)
+        except (MappingValidationError, PartnerMappingValidationError) as exc:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=str(exc),
@@ -385,6 +407,11 @@ def get_uom_mappings(
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Import job '{job_id}' not found.",
+            )
+        if job_row["data_type"] != "products":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="UOM mappings are only supported for 'products' import jobs.",
             )
 
     mapping_data = json.loads(job_row["mapping_json"] or "{}")
@@ -454,6 +481,11 @@ def confirm_uom_mappings(
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Import job '{job_id}' not found.",
+            )
+        if job_row["data_type"] != "products":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="UOM mappings are only supported for 'products' import jobs.",
             )
 
     mapping_data = json.loads(job_row["mapping_json"] or "{}")
@@ -549,6 +581,11 @@ def get_category_mappings(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Import job '{job_id}' not found.",
             )
+        if job_row["data_type"] != "products":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Category mappings are only supported for 'products' import jobs.",
+            )
 
     mapping_data = json.loads(job_row["mapping_json"] or "{}")
     suggested_mapping = mapping_data.get("suggested_mapping") or {}
@@ -617,6 +654,11 @@ def confirm_category_mappings(
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Import job '{job_id}' not found.",
+            )
+        if job_row["data_type"] != "products":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Category mappings are only supported for 'products' import jobs.",
             )
 
     mapping_data = json.loads(job_row["mapping_json"] or "{}")
@@ -709,7 +751,6 @@ def validate_import_job(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Import job '{job_id}' not found.",
             )
-
     mapping_data = json.loads(job_row["mapping_json"] or "{}")
     if not mapping_data.get("confirmed"):
         raise HTTPException(
@@ -733,14 +774,23 @@ def validate_import_job(
     category_mapping_data = json.loads(job_row["category_mapping_json"] or "{}") or None
 
     try:
-        result = validate_with_odoo(
-            rows=parsed.rows,
-            mapping=mapping_data["suggested_mapping"],
-            company_id=int(job_row["company_id"]),
-            odoo_client=odoo_client,
-            uom_mapping_data=uom_mapping_data,
-            category_mapping_data=category_mapping_data,
-        )
+        if job_row["data_type"] == "contacts":
+            result = validate_partners_with_odoo(
+                rows=parsed.rows,
+                mapping=mapping_data["suggested_mapping"],
+                company_id=int(job_row["company_id"]),
+                odoo_client=odoo_client,
+                default_role=metadata.get("contact_role"),
+            )
+        else:
+            result = validate_with_odoo(
+                rows=parsed.rows,
+                mapping=mapping_data["suggested_mapping"],
+                company_id=int(job_row["company_id"]),
+                odoo_client=odoo_client,
+                uom_mapping_data=uom_mapping_data,
+                category_mapping_data=category_mapping_data,
+            )
     except (OdooConfigurationError, OdooConnectionError) as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -903,14 +953,75 @@ def dry_run_import_job(
         ) from exc
 
     try:
-        summary = run_dry_run(
-            rows=parsed.rows,
-            mapping=mapping_data["suggested_mapping"],
-            company_id=int(job_row["company_id"]),
-            odoo_client=odoo_client,
-            uom_mapping_data=uom_mapping_data,
-            category_mapping_data=category_mapping_data,
-        )
+        if job_row["data_type"] == "contacts":
+            partner_summary = run_partner_dry_run(
+                rows=parsed.rows,
+                mapping=mapping_data["suggested_mapping"],
+                company_id=int(job_row["company_id"]),
+                odoo_client=odoo_client,
+                default_role=metadata.get("contact_role"),
+            )
+            response = DryRunResponse(
+                job_id=job_id,
+                status="dry_run_completed",
+                selected_company_id=partner_summary.selected_company_id,
+                total_rows=partner_summary.total_rows,
+                create_count=partner_summary.create_count,
+                update_count=partner_summary.update_count,
+                skip_count=partner_summary.skip_count,
+                warning_count=partner_summary.warning_count,
+                error_count=partner_summary.error_count,
+                items=[
+                    DryRunRowItem(
+                        row_number=item.row_number,
+                        action=item.action,
+                        product_name=item.partner_name,
+                        sku=item.matching_key,
+                        matched_odoo_id=item.matched_odoo_id,
+                        matched_odoo_name=item.matched_odoo_name,
+                        selected_company_id=item.selected_company_id,
+                        reason=item.reason,
+                        warnings=item.warnings,
+                        fields_to_apply=item.fields_to_apply,
+                    )
+                    for item in partner_summary.items
+                ],
+            )
+        else:
+            summary = run_dry_run(
+                rows=parsed.rows,
+                mapping=mapping_data["suggested_mapping"],
+                company_id=int(job_row["company_id"]),
+                odoo_client=odoo_client,
+                uom_mapping_data=uom_mapping_data,
+                category_mapping_data=category_mapping_data,
+            )
+            response = DryRunResponse(
+                job_id=job_id,
+                status="dry_run_completed",
+                selected_company_id=summary.selected_company_id,
+                total_rows=summary.total_rows,
+                create_count=summary.create_count,
+                update_count=summary.update_count,
+                skip_count=summary.skip_count,
+                warning_count=summary.warning_count,
+                error_count=summary.error_count,
+                items=[
+                    DryRunRowItem(
+                        row_number=item.row_number,
+                        action=item.action,
+                        product_name=item.product_name,
+                        sku=item.sku,
+                        matched_odoo_id=item.matched_odoo_id,
+                        matched_odoo_name=item.matched_odoo_name,
+                        selected_company_id=item.selected_company_id,
+                        reason=item.reason,
+                        warnings=item.warnings,
+                        fields_to_apply=item.fields_to_apply,
+                    )
+                    for item in summary.items
+                ],
+            )
     except (OdooConfigurationError, OdooConnectionError) as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -921,33 +1032,6 @@ def dry_run_import_job(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=str(exc),
         ) from exc
-
-    response = DryRunResponse(
-        job_id=job_id,
-        status="dry_run_completed",
-        selected_company_id=summary.selected_company_id,
-        total_rows=summary.total_rows,
-        create_count=summary.create_count,
-        update_count=summary.update_count,
-        skip_count=summary.skip_count,
-        warning_count=summary.warning_count,
-        error_count=summary.error_count,
-        items=[
-            DryRunRowItem(
-                row_number=item.row_number,
-                action=item.action,
-                product_name=item.product_name,
-                sku=item.sku,
-                matched_odoo_id=item.matched_odoo_id,
-                matched_odoo_name=item.matched_odoo_name,
-                selected_company_id=item.selected_company_id,
-                reason=item.reason,
-                warnings=item.warnings,
-                fields_to_apply=item.fields_to_apply,
-            )
-            for item in summary.items
-        ],
-    )
 
     now = datetime.now(timezone.utc).isoformat()
     with get_db_connection(settings.DATABASE_URL) as conn:
@@ -1107,16 +1191,27 @@ def run_import_job(
     category_mapping_data = json.loads(job_row["category_mapping_json"] or "{}") or None
 
     try:
-        result = execute_import(
-            rows=parsed.rows,
-            mapping=mapping_data["suggested_mapping"],
-            company_id=company_id,
-            odoo_client=odoo_client,
-            batch_size=settings.IMPORT_BATCH_SIZE,
-            uom_mapping_data=uom_mapping_data,
-            category_mapping_data=category_mapping_data,
-            on_batch_progress=_persist_batch_progress,
-        )
+        if job_row["data_type"] == "contacts":
+            result = execute_partner_import(
+                rows=parsed.rows,
+                mapping=mapping_data["suggested_mapping"],
+                company_id=company_id,
+                odoo_client=odoo_client,
+                batch_size=settings.IMPORT_BATCH_SIZE,
+                default_role=metadata.get("contact_role"),
+                on_batch_progress=_persist_batch_progress,
+            )
+        else:
+            result = execute_import(
+                rows=parsed.rows,
+                mapping=mapping_data["suggested_mapping"],
+                company_id=company_id,
+                odoo_client=odoo_client,
+                batch_size=settings.IMPORT_BATCH_SIZE,
+                uom_mapping_data=uom_mapping_data,
+                category_mapping_data=category_mapping_data,
+                on_batch_progress=_persist_batch_progress,
+            )
     except (OdooConfigurationError, OdooConnectionError) as exc:
         _mark_failed(str(exc))
         raise HTTPException(
