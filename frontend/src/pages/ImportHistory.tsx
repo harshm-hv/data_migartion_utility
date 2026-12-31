@@ -6,7 +6,7 @@ import type { ImportHistoryEntry } from "../types/import";
 import { HistoryTable } from "./Dashboard";
 
 export default function ImportHistory() {
-  const { navigate, setJob, setReport, setStep, clearWizard } = useImportWizard();
+  const { navigate, openJob, clearWizard } = useImportWizard();
   const [items, setItems] = useState<ImportHistoryEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -22,7 +22,7 @@ export default function ImportHistory() {
     return () => { active = false; };
   }, [offset]);
   const open = async (id: string) => {
-    try { const detail = await getImportJob(id); setJob(detail); setReport(detail.run_report); setStep(10); navigate("/import"); }
+    try { const detail = await getImportJob(id); openJob(detail); navigate("/import"); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not open this import."); }
   };
   return <div className="content-wrap">

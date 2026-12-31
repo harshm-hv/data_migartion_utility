@@ -1,4 +1,5 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Tooltip } from "./Tooltip";
 import { useImportWizard } from "../hooks/useImportWizard";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -33,7 +34,11 @@ export function PageHeading({ eyebrow, title, subtitle, action }: { eyebrow: str
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  const kind = status.toLowerCase().includes("fail") || status.includes("error") ? "danger" : status.includes("complete") || status === "validated" ? "success" : status === "running" ? "info" : "neutral";
+  const normalized = status.toLowerCase().replaceAll(" ", "_");
+  const kind = ["partially_completed", "completed_with_errors"].includes(normalized) ? "warning"
+    : ["failed", "error", "validation_failed"].includes(normalized) ? "danger"
+    : ["completed", "created", "validated", "dry_run_completed"].includes(normalized) ? "success"
+    : normalized === "running" ? "info" : "neutral";
   return <span className={`badge ${kind}`}><i />{status.replaceAll("_", " ")}</span>;
 }
 
@@ -49,6 +54,7 @@ export function EmptyState({ icon, title, detail, action }: { icon: string; titl
   return <div className="empty-state"><div className="empty-icon">{icon}</div><h3>{title}</h3><p>{detail}</p>{action}</div>;
 }
 
-export function Button({ children, variant = "primary", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger" }) {
-  return <button {...props} className={`button ${variant} ${props.className ?? ""}`}>{children}</button>;
+export function Button({ children, variant = "primary", tip, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; tip?: string }) {
+  const button = <button {...props} className={`button ${variant} ${props.className ?? ""}`}>{children}</button>;
+  return tip ? <Tooltip text={tip} focusable={Boolean(props.disabled)}>{button}</Tooltip> : button;
 }

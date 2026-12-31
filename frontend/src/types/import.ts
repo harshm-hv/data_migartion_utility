@@ -1,9 +1,12 @@
-export type JobStatus = "uploaded" | "mapping_confirmed" | "validated" | "validation_failed" | "dry_run_completed" | "running" | "completed" | "partially_completed" | "completed_with_errors" | "failed";
+export type ImportDataType = "products" | "contacts";
+export type ContactRole = "contact" | "customer" | "vendor" | "both" | null;
+export type PartnerField = "name" | "company_type" | "partner_role" | "email" | "phone" | "street" | "street2" | "city" | "zip" | "state_id" | "country_id" | "vat" | "ref" | "parent_id" | "category_id" | "comment";
+export type JobStatus = "uploaded" | "mapping_confirmed" | "validated" | "validation_failed" | "dry_run_completed" | "running" | "completed" | "partially_completed" | "completed_with_errors" | "failed" | (string & {});
 export type RunStatus = "completed" | "partially_completed" | "completed_with_errors" | "failed";
 export type IssueSeverity = "error" | "warning";
 export type MappingAction = "use_existing" | "create_new" | "reject";
 export type MappingStatus = "suggested" | "needs_configuration" | "confirmed" | "rejected";
-export type DryRunAction = "CREATE" | "UPDATE" | "SKIP" | "WARNING";
+export type DryRunAction = "CREATE" | "UPDATE" | "SKIP" | "WARNING" | "ERROR";
 export type ProductField = "name" | "default_code" | "barcode" | "categ_id" | "list_price" | "standard_price" | "type" | "uom_id" | "uom_po_id" | "weight" | "description" | "sale_ok" | "purchase_ok";
 
 export interface Company { id: number; name: string; currency_name: string | null }
@@ -31,6 +34,7 @@ export interface JobState {
   job_id?: string;
   company_id: number;
   data_type: string;
+  contact_role?: ContactRole;
   filename: string;
   file_type: string;
   status: JobStatus;
@@ -50,7 +54,7 @@ export interface JobState {
   updated_at?: string;
 }
 export interface ImportUploadResponse extends JobState { id: string }
-export interface ImportJobDetail extends JobState { created_count: number; updated_count: number; skipped_count: number; failed_count: number; error_message: string | null; updated_at: string; run_report: ImportReport | null }
+export interface ImportJobDetail extends JobState { created_count: number; updated_count: number; skipped_count: number; failed_count: number; error_message: string | null; updated_at: string; run_report?: ImportReport | null }
 export interface MappingConfirmRequest { mapping: Record<string, string | null> }
 export interface MappingConfirmResponse { job_id: string; status: JobStatus; mapping: FieldMapping }
 export interface ValidationResponse { job_id: string; status: JobStatus; company_id: number; validation: ValidationReport }
@@ -79,7 +83,7 @@ export interface DryRunReport { job_id: string; status: JobStatus; selected_comp
 export type DryRunResponse = DryRunReport;
 export interface ImportRunFailure { row_number: number; sku: string | null; product_name: string | null; field: string; message: string }
 export interface ImportedProductRecord { row_number: number; action: "created" | "updated"; product_tmpl_id: number; sku: string; product_name: string }
-export interface ImportReport { job_id: string; status: RunStatus; company_id: number; total_rows: number; created_count: number; updated_count: number; skipped_count: number; failed_count: number; warning_count: number; started_at: string; completed_at: string; skipped_rows: ImportRunFailure[]; failures: ImportRunFailure[]; warnings: ImportRunFailure[]; stored_products: ImportedProductRecord[] }
+export interface ImportReport { job_id: string; status: RunStatus; company_id: number; total_rows: number; created_count: number; updated_count: number; skipped_count: number; failed_count: number; warning_count: number; started_at: string; completed_at: string; skipped_rows: ImportRunFailure[]; failures: ImportRunFailure[]; warnings: ImportRunFailure[]; stored_products?: ImportedProductRecord[] }
 export type ImportRunReport = ImportReport;
 export interface ImportHistoryEntry { id: string; filename: string; company_id: number; data_type: string; status: JobStatus; total_rows: number; created_count: number; updated_count: number; skipped_count: number; failed_count: number; created_at: string; updated_at: string }
 export type ImportHistoryItem = ImportHistoryEntry;

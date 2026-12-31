@@ -87,7 +87,7 @@ export function apiPostFormData<T>(path: string, formData: FormData): Promise<T>
   return request<T>(path, { method: "POST", body: formData });
 }
 
-export async function apiDownloadBlob(path: string, defaultFilename: string): Promise<void> {
+export async function apiDownloadBlob(path: string, defaultFilename: string, onText?: (text: string) => void): Promise<void> {
   const controller = new AbortController();
   const timeoutId = globalThis.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -102,7 +102,9 @@ export async function apiDownloadBlob(path: string, defaultFilename: string): Pr
     const plain = disposition.match(/filename="?([^";]+)"?/i)?.[1];
     let filename = defaultFilename;
     try { if (encoded) filename = decodeURIComponent(encoded); else if (plain) filename = plain; } catch { filename = plain ?? defaultFilename; }
-    const objectUrl = URL.createObjectURL(await response.blob());
+    const blob = await response.blob();
+    if (onText) onText(await blob.text());
+    const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = objectUrl;
     anchor.download = filename;
